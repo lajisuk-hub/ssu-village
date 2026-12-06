@@ -31,8 +31,10 @@ const PLACES = [
     sub: '중소기업학과 · 창업기업실', desc: '한쪽 끝이 둥근 하얀 7층 건물이에요.', items: ['지하 1층 · 지상 7층'] },
   { id: 'jinri', no: '11', name: '진리관', lat: 37.4969098, lng: 126.9574665, w: 8.5, d: 7, floors: 5, style: 'brick', color: '#4b4b50',
     sub: '인문·사회계열 강의실', desc: '짙은 회색 벽돌의 5층 강의동이에요.', items: ['인문·사회계열 강의실', '매점'] },
-  { id: 'cho', no: '12', name: '조만식기념관', lat: 37.4971606, lng: 126.9583484, w: 9, d: 7, floors: 5, style: 'grid', color: '#9c9c98',
-    sub: '인문·사회계열 강의실', desc: '회색 돌로 지은 강의동이에요.', items: ['강의실', '교수연구실'] },
+  { id: 'cho', no: '12', name: '조만식기념관', lat: 37.4971606, lng: 126.9583484, w: 9, d: 7, floors: 5, style: 'grid', color: '#9c9c98', feat: true, venue: true,
+    sub: '12월 12일(토) 강의 장소(예정)', desc: '12월 12일(토) 13:00~18:00 대면 강의가 열릴 예정인 곳이에요. 강의실이 확정되면 다시 안내드릴게요. 회색 돌로 지은 5층 강의동이에요.',
+    items: ['13:00 디지털역량 강의 · 체험', '13:40 사례발표 4명', '15:00 캠퍼스 실습(2시간)', '17:00 마무리 정리'],
+    cta: { label: '📅 12일 일정 · 실습 사용법 보기', href: 'javascript:openNotice()' } },
   { id: 'museum', no: '13', name: '한국기독교박물관', lat: 37.4956879, lng: 126.9569922, w: 8, d: 7, floors: 3, style: 'grid', color: '#ecebe6',
     sub: '전시실', desc: '하얀 돌로 지은 3층 박물관이에요.', items: ['전시실', '학예과 연구실'] },
   { id: 'library', no: '14', name: '중앙도서관', cam: { yaw: 0.9, pitch: 0.62 }, lat: 37.4962615, lng: 126.9586203, dx: 1, w: 10, d: 10, floors: 6, style: 'band', color: '#d9ccb4', glass: '#5d7f99', feat: true,
@@ -54,8 +56,8 @@ const PLACES = [
     sub: 'IT대학', desc: 'IT대학 실습실과 강의실이 있어요.', items: ['실습실', '강의실'] },
   { id: 'westminster', no: '22', name: '웨스트민스터홀', cam: { yaw: -0.35, pitch: 0.78, dist: 34 }, lat: 37.4967804, lng: 126.9584436, w: 10, d: 7, floors: 5, style: 'glass', color: '#4f7fb5', feat: true,
     sub: '교육대학원 · 프로그램 안내', desc: '일반대학원과 특수대학원이 있는 파란 유리 건물이에요. 2026-2학기 현장역량강화 프로그램 「영유아 교육현장 속의 AI 교육 혁신」을 여기서 안내해요.',
-    items: ['11월 7일 학회 추계학술대회 (7시간)', '11월 27일 비대면(Zoom) 사례발표', '11월 28일 대면 워크숍 (5시간)'],
-    cta: { label: 'Zoom 입장하기 (견본)', href: '#' }, room: true },
+    items: ['12월 11일(금) 19:00~22:00 Zoom 사례발표 4명', '12월 12일(토) 13:00~18:00 대면 강의 · 캠퍼스 실습', '📍 12일 강의 장소: 조만식기념관(예정)'],
+    cta: { label: '📅 일정 · Zoom 안내 보기', href: 'javascript:openNotice()' }, room: true },
   { id: 'student', no: '23', name: '학생회관', cam: { yaw: 0.2, pitch: 0.62, dist: 32 }, lat: 37.4970898, lng: 126.9570321, w: 8.5, d: 8, floors: 5, style: 'modern', color: '#d9d6cf', feat: true, locked: true,
     sub: '수강생용 · 비밀번호', desc: '학생식당과 동아리방이 있는 건물이에요. 과제 내기와 질문 남기기를 하는 곳으로 꾸몄어요.', items: ['과제 제출', '질문 남기기', '수료증 받기'] },
   { id: 'changui', no: '24', name: '창의관', lat: 37.4947011, lng: 126.9591821, w: 7, d: 6, floors: 8, style: 'glass', color: '#2f4f86',
@@ -73,7 +75,7 @@ for (const p of PLACES) if (p.lat) {
 /* 아래로 내릴 때 들르는 순서(정거장) */
 const STOPS = [
   { hero: true, t: [0, 0, 6], dist: 175, yaw: 0.5, pitch: 0.82 },
-  ...['gate', 'hankj', 'hyungnam', 'baird', 'field', 'student', 'westminster', 'library', 'research', 'rh'].map(id => ({ place: id })),
+  ...['gate', 'hankj', 'hyungnam', 'baird', 'field', 'student', 'westminster', 'cho', 'library', 'research', 'rh'].map(id => ({ place: id })),
   { end: true, t: [0, 0, 0], dist: 160, yaw: -0.55, pitch: 0.95 },
 ];
 
@@ -474,11 +476,11 @@ function labelTexture(p) {
   cv.width = 700; cv.height = 150;
   const g = cv.getContext('2d');
   g.fillStyle = 'rgba(255,253,248,.96)';
-  g.strokeStyle = '#2a2620'; g.lineWidth = 6;
+  g.strokeStyle = p.venue ? '#e07b12' : '#2a2620'; g.lineWidth = p.venue ? 10 : 6;
   g.beginPath(); g.roundRect(6, 6, 688, 138, 70); g.fill(); g.stroke();
   let x = 50;
   if (p.no) {
-    g.fillStyle = p.locked ? '#2a2620' : p.feat ? '#0a7cc1' : '#8a8478';
+    g.fillStyle = p.venue ? '#e07b12' : p.locked ? '#2a2620' : p.feat ? '#0a7cc1' : '#8a8478';
     g.beginPath(); g.arc(75, 75, 48, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff'; g.font = '800 42px "Pretendard Variable", sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -486,7 +488,7 @@ function labelTexture(p) {
     x = 140;
   }
   g.fillStyle = '#2a2620'; g.font = '800 56px "Pretendard Variable", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.fillText((p.locked ? '🔒 ' : '') + p.name, x, 80, 690 - x - 30);
+  g.fillText((p.locked ? '🔒 ' : p.venue ? '📍 ' : '') + p.name, x, 80, 690 - x - 30);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -693,7 +695,7 @@ function showCaption(stopIdx) {
     caption.classList.toggle('show', !!p);
     if (p) {
       $('capNo').textContent = p.no || '★';
-      $('capName').textContent = (p.locked ? '🔒 ' : '') + p.name;
+      $('capName').textContent = (p.locked ? '🔒 ' : p.venue ? '📍 ' : '') + p.name;
       $('capSub').textContent = p.sub;
       $('capDesc').textContent = p.desc;
       $('capItems').innerHTML = p.items.map(i => `<li>${esc(i)}</li>`).join('');
@@ -825,7 +827,7 @@ function drawMap() {
   }
   for (const p of PLACES) if (p.feat) {
     const x = 85 + p.x * M, y = 85 + p.z * M;
-    mg.fillStyle = p.locked ? '#2a2620' : '#0a7cc1';
+    mg.fillStyle = p.venue ? '#e07b12' : p.locked ? '#2a2620' : '#0a7cc1';
     mg.beginPath(); mg.arc(x, y, 6.5, 0, 7); mg.fill();
   }
   const cx = 85 + cur.t[0] * M, cy = 85 + cur.t[2] * M;
@@ -864,7 +866,7 @@ $('homeBtn').onclick = () => { stopAuto(); closePanel(); scrollTo({ top: 0, beha
 
 tourEl.style.height = (STOPS.length * 100) + 'vh';
 const listed = [...PLACES].sort((a, b) => (b.feat ? 1 : 0) - (a.feat ? 1 : 0) || String(a.no).localeCompare(String(b.no)));
-$('cards').innerHTML = listed.map(p => `<button class="card" data-id="${p.id}"><span class="pno">${numText(p)}</span><b>${p.locked ? '🔒 ' : ''}${esc(p.name)}</b><small>${esc(p.sub)}</small></button>`).join('');
+$('cards').innerHTML = listed.map(p => `<button class="card" data-id="${p.id}"><span class="pno">${numText(p)}</span><b>${p.locked ? '🔒 ' : p.venue ? '📍 ' : ''}${esc(p.name)}</b><small>${esc(p.sub)}</small></button>`).join('');
 $('cards').onclick = e => {
   const c = e.target.closest('.card'); if (!c) return;
   const i = STOPS.findIndex(s => s.place === c.dataset.id);
