@@ -2,7 +2,7 @@
 // ▼ 정해지면 여기만 바꾸면 된다
 const ZOOM_URL = '';                                   // 11일 Zoom 링크(비어 있으면 「곧 안내」로 보임)
 const ZOOM_INFO = '';                                  // 예: '회의 ID 123 456 7890 · 암호 1212'
-const PLACE_12 = '';                                   // 12일 모이는 곳(비어 있으면 「추후 안내」)
+const PLACE_12 = '조만식기념관 3층 12327호';                                   // 12일 모이는 곳(비어 있으면 「추후 안내」)
 const PRACTICE_URL = 'https://ssu-character-hunt.vercel.app';
 const SCHEDULE_URL = 'https://ssu-schedule-2026.vercel.app';
 
