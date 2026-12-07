@@ -96,4 +96,4 @@ const which = today >= '2026-12-12' ? '2' : '1';
 window.openNotice = () => showNotice(which);
 let hidden = '';
 try { hidden = localStorage.getItem('ssu-notice-hide'); } catch {}
-if (hidden !== today && !location.hash.includes('classroom')) setTimeout(() => showNotice(which), 400);
+if (hidden !== today && !location.hash.includes('classroom') && !location.hash.includes('pledge')) setTimeout(() => showNotice(which), 400);

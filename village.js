@@ -710,6 +710,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-room]')) e
 
 // 모의 강의실: 들어가 있는 동안 캠퍼스 마을은 그리기를 멈춘다
 let inRoom = false;
+let pledge = null, pledgeOn = false; // ✈️ 다짐 전시(11-2)
 async function enterClassroom() {
   if (inRoom) return;
   inRoom = true;
@@ -788,6 +789,7 @@ function hit(e) {
   return ray.intersectObjects(pickables, false).find(h => !h.object.isSprite || h.object.material.opacity > 0.3)?.object;
 }
 canvas.addEventListener('pointermove', e => {
+  if (pledgeOn) return;
   mouseX = (e.clientX / innerWidth - 0.5) * 2;
   if (e.pointerType !== 'mouse') return;
   const o = hit(e);
@@ -796,6 +798,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => {
+  if (pledgeOn) return;
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
   const o = hit(e);
   if (!o) return;
@@ -902,6 +905,7 @@ function resize() {
   POSES[0].t = w > 900 ? [-44, 0, 10] : [0, 0, -34]; // 넓은 화면은 캠퍼스를 오른쪽에(왼쪽엔 제목)
   POSES[0].dist = w > 900 ? 175 : 235;
   for (const p of PLACES) p.label.scale.set(w < 720 ? 0.22 : 0.14, w < 720 ? 0.047 : 0.03, 1);
+  if (pledge) pledge.resize();
 }
 addEventListener('resize', resize);
 resize();
@@ -911,9 +915,12 @@ let last = performance.now(), clockTick = 0;
 function frame(now) {
   if (inRoom) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  const stop = applyCamera(dt);
-  showCaption(stop);
-  liveTick(now, stop);
+  if (pledgeOn) pledge.update(dt, now); // 다짐 전시: 카메라는 전시가 맡는다
+  else {
+    const stop = applyCamera(dt);
+    showCaption(stop);
+    liveTick(now, stop);
+  }
   const T = now / 1000;
   for (const c of clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 170) c.position.x = -170; }
   for (const g of people) {
@@ -941,7 +948,7 @@ function frame(now) {
     const d = camera.position.distanceTo(_v.set(p.x, p.H, p.z));
     const far = innerWidth < 720 && cur.dist > 120; // 휴대폰에서 멀리 볼 땐 이름표를 숨겨 제목과 안 겹치게
     const here = openId || capPlace?.id; // 건물 앞에 섰을 땐 그 건물 이름표만
-    p.label.material.opacity = far ? 0 : here && cur.dist < 50 ? (p.id === here ? 1 : 0) : p.feat || openId === p.id ? 1 : Math.min(1, Math.max(0, (62 - d) / 18));
+    p.label.material.opacity = pledgeOn ? 0 : far ? 0 : here && cur.dist < 50 ? (p.id === here ? 1 : 0) : p.feat || openId === p.id ? 1 : Math.min(1, Math.max(0, (62 - d) / 18));
     p.label.visible = p.label.material.opacity > 0.02;
   }
   if ((clockTick -= dt) <= 0) { clockTick = 5; tickNow(); }
@@ -951,6 +958,37 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 if (location.hash === '#classroom') enterClassroom();
+
+/* ───────── 11-2. ✈️ 1년 뒤 나의 다짐 전시 (pledge.js, 주소 #pledge 로 바로 열림) ───────── */
+let pledgeLoading = false, liveBefore = true;
+async function openPledge() {
+  if (pledgeOn || pledgeLoading || inRoom) return;
+  pledgeLoading = true;
+  stopAuto(); closePanel();
+  liveBefore = liveOn;
+  setLive(false);
+  try {
+    if (!pledge) {
+      const { createPledge } = await import('./pledge.js?v=1');
+      pledge = createPledge({ THREE, scene, camera, canvas, cur, isPhone: () => innerWidth < 720, onClose: closedPledge });
+    }
+    scrollTo(0, 0);
+    caption.classList.remove('show'); capPlace = null;
+    document.getElementById('notice')?.classList.remove('on');
+    pledgeOn = true;
+    pledge.open({ auto: location.hash === '#pledge' });
+    if (location.hash !== '#pledge') history.replaceState(null, '', location.pathname + location.search + '#pledge');
+  } catch (err) { console.error(err); say('다짐 전시를 여는 중 문제가 생겼어요'); }
+  pledgeLoading = false;
+}
+function closedPledge() {
+  pledgeOn = false;
+  setLive(liveBefore);
+  if (location.hash === '#pledge') history.replaceState(null, '', location.pathname + location.search);
+}
+document.getElementById('pledgeBtn')?.addEventListener('click', openPledge);
+addEventListener('hashchange', () => { if (location.hash === '#pledge') openPledge(); });
+if (location.hash === '#pledge') setTimeout(openPledge, 0); // 파일 끝까지 준비된 뒤에 연다
 
 /* ───────── 12. 실제 사진(카카오 로드뷰) ───────── */
 // 카카오 개발자 「교육비안내」 앱의 JavaScript 키 — 원래 화면에 드러나는 키이고, 등록한 주소(ssu-village.vercel.app·localhost:4590)에서만 작동

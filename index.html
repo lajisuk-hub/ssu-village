@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숭실 캠퍼스 마을 (견본)</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/" } }
 </script>
@@ -14,7 +14,7 @@
 <header class="top">
   <b class="brand">숭실 캠퍼스 마을</b>
   <span class="now" id="now">서울 동작구</span>
-  <nav><button class="nt-open" onclick="openNotice()">📅 일정 안내</button><a class="nt-go" href="https://ssu-character-hunt.vercel.app" target="_blank" rel="noopener">🎓 캠퍼스 실습</a><a href="#list">목록으로 보기</a></nav>
+  <nav><button class="nt-open" onclick="openNotice()">📅 일정 안내</button><a class="nt-go" href="https://ssu-character-hunt.vercel.app" target="_blank" rel="noopener">🎓 캠퍼스 실습</a><button class="pl-open" id="pledgeBtn">✈️ 다짐 전시</button><a class="nav-list" href="#list">목록으로 보기</a></nav>
 </header>
 
 <section id="tour">
@@ -105,7 +105,7 @@
   <footer>견본 화면입니다 · 건물 위치와 층수는 숭실대학교 홈페이지 캠퍼스맵을 참고해 코드로 그렸어요</footer>
 </section>
 
-<script type="module" src="village.js"></script>
-<script src="notice.js?v=5"></script>
+<script type="module" src="village.js?v=2"></script>
+<script src="notice.js?v=6"></script>
 </body>
 </html>
