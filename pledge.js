@@ -148,7 +148,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
     pl.ground = new THREE.Vector3(rnd(-50, 50), 0.5, rnd(-35, 30));
     group.add(pl.mesh, pl.label, pl.trail);
     pl.mesh.visible = pl.label.visible = pl.trail.visible = false;
-    if (pl.drawing) drawingCard(pl);
+    // 그림 카드는 쓰지 않음 — 글 다짐만 비행기로 날린다(원장님 12-08)
     planes.push(pl); byId.set(pl.id, pl);
     sizeLabels();
     return pl;
@@ -176,7 +176,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
       if (kind === 2) { g.strokeStyle = '#3a78c2'; g.beginPath(); g.moveTo(40, 200); g.lineTo(128, 60); g.lineTo(216, 200); g.closePath(); g.stroke(); g.fillStyle = '#7cc46a'; g.fillRect(70, 150, 116, 56); g.fillStyle = '#ffd25e'; g.beginPath(); g.arc(200, 50, 26, 0, 7); g.fill(); }
       return cv.toDataURL('image/png');
     };
-    return DEMO.map(([name, text], k) => ({ id: 'demo-' + k, name, text, drawing: k === 1 ? doodle(1) : k === 4 ? doodle(0) : k === 6 ? doodle(2) : null }));
+    return DEMO.map(([name, text], k) => ({ id: 'demo-' + k, name, text, drawing: null }));
   }
   async function fetchRows() {
     const out = [];
@@ -233,7 +233,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
     $('plText').textContent = pl.text;
     $('plText').classList.toggle('long', [...pl.text].length > 70);
     const img = $('plImg');
-    if (pl.drawing) { img.hidden = false; img.onerror = () => { img.hidden = true; }; img.src = pl.drawing; }
+    if (false && pl.drawing) { img.hidden = false; img.onerror = () => { img.hidden = true; }; img.src = pl.drawing; }
     else { img.hidden = true; img.removeAttribute('src'); }
     $('plCard').style.setProperty('--tint', pl.tint === '#ffffff' ? '#cfe6f7' : pl.tint);
   }
