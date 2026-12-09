@@ -170,18 +170,18 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
 
   /* 이름표: 이름 + 다짐 앞부분 */
   const short = (s, n) => { const a = [...String(s).replace(/\s+/g, ' ').trim()]; return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); };
-  function labelTex(pl) {
-    const cv = document.createElement('canvas'); cv.width = 560; cv.height = 168;
+  function labelTex(pl) {   // 이름만 담은 작은 이름표(40명이 함께 날아도 어수선하지 않게, 12-09)
+    const cv = document.createElement('canvas'); cv.width = 400; cv.height = 96;
     const g = cv.getContext('2d');
-    g.fillStyle = 'rgba(255,253,248,.95)'; g.strokeStyle = '#2a2620'; g.lineWidth = 5;
-    g.beginPath(); g.roundRect(5, 5, 550, 158, 40); g.fill(); g.stroke();
-    g.fillStyle = pl.tint === '#ffffff' ? '#0a7cc1' : pl.tint; g.strokeStyle = '#2a2620'; g.lineWidth = 3;
-    g.beginPath(); g.arc(52, 58, 22, 0, 7); g.fill(); g.stroke();
+    g.font = '800 44px "Pretendard Variable", sans-serif';
+    const name = short(pl.name, 8), tw = Math.min(310, g.measureText(name).width);
+    const w = tw + 92, x0 = (400 - w) / 2;
+    g.fillStyle = 'rgba(255,253,248,.92)'; g.strokeStyle = 'rgba(42,38,32,.55)'; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(x0 + 2, 4, w - 4, 88, 44); g.fill(); g.stroke();
+    g.fillStyle = pl.tint; g.strokeStyle = 'rgba(42,38,32,.6)'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(x0 + 40, 48, 15, 0, 7); g.fill(); g.stroke();
     g.fillStyle = '#2a2620'; g.textBaseline = 'middle'; g.textAlign = 'left';
-    g.font = '800 46px "Pretendard Variable", sans-serif';
-    g.fillText(pl.name, 88, 60, 440);
-    g.fillStyle = '#4a443a'; g.font = '600 36px "Pretendard Variable", sans-serif';
-    g.fillText(short(pl.text, 14), 32, 120, 500);
+    g.fillText(name, x0 + 66, 50, 310);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return t;
   }
@@ -246,8 +246,8 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
     if (sel === pl) closeCard();
   }
   function sizeLabels() {
-    const s = isPhone() ? 0.17 : 0.16;
-    for (const pl of planes) pl.label.scale.set(s, s * 0.3, 1);
+    const s = isPhone() ? 0.13 : 0.085;   // 이름표 크기(화면 비율) — 작게
+    for (const pl of planes) pl.label.scale.set(s, s * 0.24, 1);
   }
 
   /* ───── 다짐 불러오기 ───── */
