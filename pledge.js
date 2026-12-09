@@ -189,7 +189,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
         const d = row.data || {}, p = d.done && d.done.d1;
         if (d.hidden || !p || !p.answer || !String(p.answer).trim()) continue;
         const drawing = typeof p.drawing === 'string' && /^(https:|data:image\/)/.test(p.drawing) ? p.drawing : null;
-        out.push({ id: row.id, name: String(d.name || '선생님').trim().slice(0, 20) || '선생님', text: String(p.answer).trim(), drawing });
+        out.push({ id: row.id, name: p.hideName ? '익명의 선생님' : (String(d.name || '선생님').trim().slice(0, 20) || '선생님'), text: String(p.answer).trim(), drawing });
       }
       if (rows.length < 1000) break;
     }
