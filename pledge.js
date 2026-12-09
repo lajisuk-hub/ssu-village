@@ -10,6 +10,11 @@ const PLANE_SIZE = 3.2;      // 종이비행기 크기(큰 화면에서도 잘 �
 // 실습 앱에서 고르는 비행기 색과 같은 목록(ssu-character-hunt lib/content.js PLANE_COLORS)
 const PASTEL = ['#ffffff', '#ffc9d2', '#ffe08a', '#bfe8b8', '#b9d8ff', '#d9c6ff', '#ffcfa8', '#b5ece6', '#ff8fa3', '#7fb8ff'];
 const okColor = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+// 고를 수 있는 종이비행기 그림 4종(실습 앱 lib/content.js PLANES와 같은 순서, 원장님 그림 12-09)
+const PLANE_IDS = ['p1', 'p2', 'p3', 'p4'];
+const PLANE_TINT = { p1: '#ffd84a', p2: '#ff9fb5', p3: '#8cc4f0', p4: '#f3e3c3' };   // 이름표 점·카드 색
+const NOSE = Math.atan2(-0.3, -1);   // 그림 속 비행기 코 방향(왼쪽 조금 아래)
+const okPlane = v => PLANE_IDS.includes(v);
 
 const DEMO = [
   ['예시 선생님1', '아이 한 명 한 명의 이야기를 더 오래 들어 주는 교사가 될래요.'],
@@ -104,6 +109,25 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     return t;
   })();
+  // 종이비행기 그림(원본·좌우 뒤집은 것): 날아가는 방향에 맞춰 돌려 붙인다
+  const planeTex = {};
+  {
+    const loader = new THREE.TextureLoader();
+    for (const id of PLANE_IDS) {
+      const t = loader.load(`planes/${id}.png`, tx => {
+        const img = tx.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+        const g = cv.getContext('2d'); g.translate(img.width, 0); g.scale(-1, 1); g.drawImage(img, 0, 0);
+        const m = new THREE.CanvasTexture(cv); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4;
+        planeTex[id].flip = m; planeTex[id].aspect = img.height / img.width;
+        for (const pl of planes) if (pl.plane === id) pl.sprite.scale.set(SPRITE_W, SPRITE_W * planeTex[id].aspect, 1);
+      });
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      planeTex[id] = { tex: t, flip: null, aspect: 0.72 };
+    }
+  }
+  const SPRITE_W = 3.0;           // 비행기 메시 크기(PLANE_SIZE)에 곱해진다
+  const hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3();
   const matCache = new Map();
   const planeMat = c => {
     if (!matCache.has(c)) matCache.set(c, new THREE.MeshStandardMaterial({ color: c, map: paperTex, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, flatShading: true, emissive: c, emissiveMap: paperTex, emissiveIntensity: 0.22 }));
@@ -188,10 +212,13 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
 
   function addPlane(d, launchDelay) {
     const i = planes.length;
-    const tint = okColor(d.color) ? d.color.toLowerCase() : PASTEL[colorNo++ % PASTEL.length];
-    const pl = { ...d, tint, path: makePath(i), t: rnd(0, 60), paused: false, born: performance.now() + launchDelay * 1000, launch: 0 };
-    pl.mesh = new THREE.Mesh(planeGeo, planeMat(tint));
-    pl.mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));   // 접힌 모서리 선
+    const plane = okPlane(d.plane) ? d.plane : PLANE_IDS[colorNo++ % PLANE_IDS.length];
+    const tint = PLANE_TINT[plane];
+    const pl = { ...d, plane, tint, path: makePath(i), t: rnd(0, 60), paused: false, born: performance.now() + launchDelay * 1000, launch: 0 };
+    pl.mesh = new THREE.Mesh(planeGeo, hiddenMat);   // 위치·크기만 맡고, 보이는 건 그림 비행기
+    pl.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: planeTex[plane].tex, transparent: true, alphaTest: 0.05, fog: false, toneMapped: false }));
+    pl.sprite.scale.set(SPRITE_W, SPRITE_W * planeTex[plane].aspect, 1);
+    pl.mesh.add(pl.sprite);
     pl.mesh.scale.setScalar(PLANE_SIZE);
     pl.mesh.castShadow = true;
     const hit = new THREE.Mesh(hitGeo, hitMat); hit.visible = false; hit.userData.pid = d.id;
@@ -212,7 +239,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
   }
   function removePlane(pl) {
     group.remove(pl.mesh, pl.label, pl.trail); if (pl.card) group.remove(pl.card);
-    pl.label.material.map?.dispose(); pl.label.material.dispose(); pl.trail.geometry.dispose();
+    pl.label.material.map?.dispose(); pl.label.material.dispose(); pl.trail.geometry.dispose(); pl.sprite.material.dispose();
     if (pl.card) { pl.card.material.map?.dispose(); pl.card.material.dispose(); }
     for (const o of [pl.hit, pl.label, pl.card]) { const k = hitables.indexOf(o); if (k >= 0) hitables.splice(k, 1); }
     planes.splice(planes.indexOf(pl), 1); byId.delete(pl.id);
@@ -233,7 +260,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
       if (kind === 2) { g.strokeStyle = '#3a78c2'; g.beginPath(); g.moveTo(40, 200); g.lineTo(128, 60); g.lineTo(216, 200); g.closePath(); g.stroke(); g.fillStyle = '#7cc46a'; g.fillRect(70, 150, 116, 56); g.fillStyle = '#ffd25e'; g.beginPath(); g.arc(200, 50, 26, 0, 7); g.fill(); }
       return cv.toDataURL('image/png');
     };
-    return DEMO.map(([name, text], k) => ({ id: 'demo-' + k, name, text, drawing: null, color: PASTEL[(k * 3) % PASTEL.length] }));
+    return DEMO.map(([name, text], k) => ({ id: 'demo-' + k, name, text, drawing: null, plane: PLANE_IDS[k % PLANE_IDS.length] }));
   }
   async function fetchRows() {
     const out = [];
@@ -246,7 +273,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
         const d = row.data || {}, p = d.done && d.done.d1;
         if (d.hidden || !p || !p.answer || !String(p.answer).trim()) continue;
         const drawing = typeof p.drawing === 'string' && /^(https:|data:image\/)/.test(p.drawing) ? p.drawing : null;
-        out.push({ id: row.id, name: p.hideName ? '익명의 선생님' : (String(d.name || '선생님').trim().slice(0, 20) || '선생님'), text: String(p.answer).trim(), drawing, color: okColor(p.color) ? p.color : null });
+        out.push({ id: row.id, name: p.hideName ? '익명의 선생님' : (String(d.name || '선생님').trim().slice(0, 20) || '선생님'), text: String(p.answer).trim(), drawing, plane: okPlane(p.plane) ? p.plane : null });
       }
       if (rows.length < 1000) break;
     }
@@ -266,9 +293,9 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
       if (!pl) {
         const np = addPlane(d, first ? stagger++ * 0.35 : 0);
         if (!first) toast(`✈️ ${np.name}의 다짐이 날아올랐어요!`);
-      } else if (pl.text !== d.text || pl.name !== d.name || (d.color && d.color.toLowerCase() !== pl.tint)) {
+      } else if (pl.text !== d.text || pl.name !== d.name || (d.plane && d.plane !== pl.plane)) {
         pl.text = d.text; pl.name = d.name;
-        if (d.color && d.color.toLowerCase() !== pl.tint) { pl.tint = d.color.toLowerCase(); pl.mesh.material = planeMat(pl.tint); }
+        if (d.plane && d.plane !== pl.plane) { pl.plane = d.plane; pl.tint = PLANE_TINT[d.plane]; pl.flipped = null; pl.sprite.scale.set(SPRITE_W, SPRITE_W * planeTex[d.plane].aspect, 1); }
         pl.label.material.map.dispose(); pl.label.material.map = labelTex(pl); pl.label.material.needsUpdate = true;
         if (sel === pl) fillCard(pl);
       }
@@ -434,6 +461,21 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
         let turn = h2 - h1; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         pl.bank = (pl.bank || 0) + (Math.max(-0.7, Math.min(0.7, -turn * 6)) - (pl.bank || 0)) * Math.min(1, dt * 3);
         m.rotateZ(pl.bank);
+      }
+      // 그림 비행기를 화면에서 날아가는 방향으로 돌리기(오른쪽으로 갈 땐 좌우를 뒤집어 늘 바로 서 있게)
+      {
+        _a.copy(m.position).project(camera); _b.copy(Q).project(camera);
+        const dx = _b.x - _a.x, dy = (_b.y - _a.y) * (innerHeight / innerWidth);
+        if (Math.abs(dx) + Math.abs(dy) > 1e-5 && !pl.paused) {
+          const right = dx > 0;
+          const pt = planeTex[pl.plane];
+          if (pl.flipped !== right && (!right || pt.flip)) { pl.flipped = right; pl.sprite.material.map = right ? pt.flip : pt.tex; pl.sprite.material.needsUpdate = true; }
+          const nose = pl.flipped ? Math.PI - NOSE : NOSE;
+          let want = Math.atan2(dy, dx) - nose; want = Math.atan2(Math.sin(want), Math.cos(want));
+          want = Math.max(-0.75, Math.min(0.75, want));
+          pl.rot = pl.rot == null ? want : pl.rot + Math.atan2(Math.sin(want - pl.rot), Math.cos(want - pl.rot)) * Math.min(1, dt * 4);
+        }
+        pl.sprite.material.rotation = (pl.rot || 0) + (pl.paused ? Math.sin(T * 1.6) * 0.1 : 0);
       }
       const big = sel === pl ? 1.35 : 1;
       m.scale.setScalar(m.scale.x + (PLANE_SIZE * big - m.scale.x) * Math.min(1, dt * 5));
