@@ -7,7 +7,9 @@ const REFRESH_MS = 15000;
 const AUTO_MS = 9000;          // 자동 펼쳐 보기: 한 다짐을 보여 주는 시간
 const MAX_PLANES = 60;
 const PLANE_SIZE = 3.2;      // 종이비행기 크기(큰 화면에서도 잘 보이게 실제보다 크게)
-const PASTEL = ['#ffffff', '#ffe3e3', '#fff1c9', '#dff5e1', '#dcecff', '#ece2ff', '#ffe6f2', '#e0f7f7'];
+// 실습 앱에서 고르는 비행기 색과 같은 목록(ssu-character-hunt lib/content.js PLANE_COLORS)
+const PASTEL = ['#ffffff', '#ffc9d2', '#ffe08a', '#bfe8b8', '#b9d8ff', '#d9c6ff', '#ffcfa8', '#b5ece6', '#ff8fa3', '#7fb8ff'];
+const okColor = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
 const DEMO = [
   ['예시 선생님1', '아이 한 명 한 명의 이야기를 더 오래 들어 주는 교사가 될래요.'],
@@ -47,14 +49,68 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
   document.body.appendChild(ui);
 
   /* ───── 종이비행기 모양(모두 같은 모양을 함께 씀) ───── */
+  // 접은 종이비행기: 날개마다 접힌 선(안쪽 판·바깥 판) + 아래로 접힌 몸통 두 장(12-09 종이 질감으로 다시 만듦)
   const planeGeo = new THREE.BufferGeometry();
   {
-    const N = [0, 0, 1.7], T = [0, 0.05, -1.2], L = [-1.15, 0.22, -1.25], R = [1.15, 0.22, -1.25], K = [0, -0.42, -1.1];
-    const tri = [N, L, T, N, T, R, N, K, T]; // 왼날개 · 오른날개 · 아래 접힌 몸통
-    planeGeo.setAttribute('position', new THREE.Float32BufferAttribute(tri.flat(), 3));
+    const N = [0, 0.02, 1.75];                                 // 코
+    const T = [0, 0.0, -1.2];                                  // 꼬리 가운데(접힌 선)
+    const Li = [-0.42, 0.06, -1.24], Ri = [0.42, 0.06, -1.24]; // 날개 접힌 선
+    const L = [-1.2, 0.3, -1.3], R = [1.2, 0.3, -1.3];         // 날개 끝(살짝 위로 = 상반각)
+    const KL = [-0.07, -0.46, -1.12], KR = [0.07, -0.46, -1.12]; // 아래 몸통
+    const tri = [
+      N, Li, T,  N, L, Li,      // 왼날개 안쪽 · 바깥
+      N, T, Ri,  N, Ri, R,      // 오른날개 안쪽 · 바깥
+      N, T, KL,  N, KR, T,      // 몸통 두 장
+    ];
+    const pos = tri.flat();
+    const uv = [];
+    for (let k = 0; k < pos.length; k += 3) uv.push((pos[k] + 1.25) / 2.5, (pos[k + 2] + 1.35) / 3.15);
+    planeGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    planeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     planeGeo.computeVertexNormals();
   }
-  const planeMats = PASTEL.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, side: THREE.DoubleSide, flatShading: true, emissive: c, emissiveIntensity: 0.18 }));
+  // 종이 질감: 결(섬유)·얼룩·접힌 자국을 그린 그림(색은 곱해져 입혀진다)
+  const paperTex = (() => {
+    const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, S, S);
+    const img = g.getImageData(0, 0, S, S), d = img.data;
+    for (let k = 0; k < d.length; k += 4) { const n = (Math.random() - 0.5) * 16; d[k] += n; d[k + 1] += n; d[k + 2] += n - 1; }
+    g.putImageData(img, 0, 0);
+    for (let k = 0; k < 260; k++) {           // 종이 섬유
+      g.strokeStyle = `rgba(${Math.random() < 0.5 ? '120,105,80' : '255,255,255'},${0.05 + Math.random() * 0.07})`;
+      g.lineWidth = 0.6 + Math.random();
+      const x = Math.random() * S, y = Math.random() * S, a = Math.random() * Math.PI, l = 6 + Math.random() * 18;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + 3, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    for (let k = 0; k < 14; k++) {            // 옅은 얼룩
+      const x = Math.random() * S, y = Math.random() * S, r = 30 + Math.random() * 80;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(150,130,95,.06)'); gr.addColorStop(1, 'rgba(150,130,95,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // 접힌 자국: 가운데 선, 날개 접힌 선(코→꼬리)
+    const u = x => (x + 1.25) / 2.5 * S, v = z => S - (z + 1.35) / 3.15 * S;
+    const crease = (x1, z1, x2, z2, w) => {
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(95,80,55,.28)'; g.lineWidth = w; g.beginPath(); g.moveTo(u(x1), v(z1)); g.lineTo(u(x2), v(z2)); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = w * 0.45; g.beginPath(); g.moveTo(u(x1) + w * 0.7, v(z1)); g.lineTo(u(x2) + w * 0.7, v(z2)); g.stroke();
+    };
+    crease(0, 1.75, 0, -1.2, 4);
+    crease(0, 1.75, -0.42, -1.24, 3); crease(0, 1.75, 0.42, -1.24, 3);
+    crease(0, 1.0, -0.2, -1.22, 1.5); crease(0, 1.0, 0.2, -1.22, 1.5);   // 처음 접었다 편 옅은 자국
+    // 가장자리 살짝 어둡게(종이 두께감)
+    const eg = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.75); eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(90,70,40,.12)');
+    g.fillStyle = eg; g.fillRect(0, 0, S, S);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return t;
+  })();
+  const matCache = new Map();
+  const planeMat = c => {
+    if (!matCache.has(c)) matCache.set(c, new THREE.MeshStandardMaterial({ color: c, map: paperTex, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, flatShading: true, emissive: c, emissiveMap: paperTex, emissiveIntensity: 0.22 }));
+    return matCache.get(c);
+  };
+  const edgeGeo = new THREE.EdgesGeometry(planeGeo, 1);
+  const edgeMat = new THREE.LineBasicMaterial({ color: '#6f6350', transparent: true, opacity: 0.55 });
   const hitGeo = new THREE.SphereGeometry(2.2, 8, 6);
   const hitMat = new THREE.MeshBasicMaterial();
   const TRAIL = 26;
@@ -132,13 +188,14 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
 
   function addPlane(d, launchDelay) {
     const i = planes.length;
-    const tint = PASTEL[colorNo++ % PASTEL.length];
+    const tint = okColor(d.color) ? d.color.toLowerCase() : PASTEL[colorNo++ % PASTEL.length];
     const pl = { ...d, tint, path: makePath(i), t: rnd(0, 60), paused: false, born: performance.now() + launchDelay * 1000, launch: 0 };
-    pl.mesh = new THREE.Mesh(planeGeo, planeMats[PASTEL.indexOf(tint)]);
+    pl.mesh = new THREE.Mesh(planeGeo, planeMat(tint));
+    pl.mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));   // 접힌 모서리 선
     pl.mesh.scale.setScalar(PLANE_SIZE);
     pl.mesh.castShadow = true;
     const hit = new THREE.Mesh(hitGeo, hitMat); hit.visible = false; hit.userData.pid = d.id;
-    pl.mesh.add(hit); hitables.push(hit);
+    pl.mesh.add(hit); hitables.push(hit); pl.hit = hit;
     pl.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(pl), depthTest: false, transparent: true, sizeAttenuation: false, fog: false, toneMapped: false }));
     pl.label.renderOrder = 5; pl.label.center.set(0.5, -0.15); // 이름표는 비행기 위쪽에(비행기를 가리지 않게) pl.label.userData.pid = d.id; hitables.push(pl.label);
     pl.trailPos = new Float32Array(TRAIL * 3);
@@ -157,7 +214,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
     group.remove(pl.mesh, pl.label, pl.trail); if (pl.card) group.remove(pl.card);
     pl.label.material.map?.dispose(); pl.label.material.dispose(); pl.trail.geometry.dispose();
     if (pl.card) { pl.card.material.map?.dispose(); pl.card.material.dispose(); }
-    for (const o of [pl.mesh.children[0], pl.label, pl.card]) { const k = hitables.indexOf(o); if (k >= 0) hitables.splice(k, 1); }
+    for (const o of [pl.hit, pl.label, pl.card]) { const k = hitables.indexOf(o); if (k >= 0) hitables.splice(k, 1); }
     planes.splice(planes.indexOf(pl), 1); byId.delete(pl.id);
     if (sel === pl) closeCard();
   }
@@ -176,7 +233,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
       if (kind === 2) { g.strokeStyle = '#3a78c2'; g.beginPath(); g.moveTo(40, 200); g.lineTo(128, 60); g.lineTo(216, 200); g.closePath(); g.stroke(); g.fillStyle = '#7cc46a'; g.fillRect(70, 150, 116, 56); g.fillStyle = '#ffd25e'; g.beginPath(); g.arc(200, 50, 26, 0, 7); g.fill(); }
       return cv.toDataURL('image/png');
     };
-    return DEMO.map(([name, text], k) => ({ id: 'demo-' + k, name, text, drawing: null }));
+    return DEMO.map(([name, text], k) => ({ id: 'demo-' + k, name, text, drawing: null, color: PASTEL[(k * 3) % PASTEL.length] }));
   }
   async function fetchRows() {
     const out = [];
@@ -189,7 +246,7 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
         const d = row.data || {}, p = d.done && d.done.d1;
         if (d.hidden || !p || !p.answer || !String(p.answer).trim()) continue;
         const drawing = typeof p.drawing === 'string' && /^(https:|data:image\/)/.test(p.drawing) ? p.drawing : null;
-        out.push({ id: row.id, name: p.hideName ? '익명의 선생님' : (String(d.name || '선생님').trim().slice(0, 20) || '선생님'), text: String(p.answer).trim(), drawing });
+        out.push({ id: row.id, name: p.hideName ? '익명의 선생님' : (String(d.name || '선생님').trim().slice(0, 20) || '선생님'), text: String(p.answer).trim(), drawing, color: okColor(p.color) ? p.color : null });
       }
       if (rows.length < 1000) break;
     }
@@ -209,8 +266,9 @@ export function createPledge({ THREE, scene, camera, canvas, cur, isPhone, onClo
       if (!pl) {
         const np = addPlane(d, first ? stagger++ * 0.35 : 0);
         if (!first) toast(`✈️ ${np.name}의 다짐이 날아올랐어요!`);
-      } else if (pl.text !== d.text || pl.name !== d.name) {
+      } else if (pl.text !== d.text || pl.name !== d.name || (d.color && d.color.toLowerCase() !== pl.tint)) {
         pl.text = d.text; pl.name = d.name;
+        if (d.color && d.color.toLowerCase() !== pl.tint) { pl.tint = d.color.toLowerCase(); pl.mesh.material = planeMat(pl.tint); }
         pl.label.material.map.dispose(); pl.label.material.map = labelTex(pl); pl.label.material.needsUpdate = true;
         if (sel === pl) fillCard(pl);
       }

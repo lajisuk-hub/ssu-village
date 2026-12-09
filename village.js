@@ -969,7 +969,7 @@ async function openPledge() {
   setLive(false);
   try {
     if (!pledge) {
-      const { createPledge } = await import('./pledge.js?v=3');
+      const { createPledge } = await import('./pledge.js?v=4');
       pledge = createPledge({ THREE, scene, camera, canvas, cur, isPhone: () => innerWidth < 720, onClose: closedPledge });
     }
     scrollTo(0, 0);
